@@ -10,12 +10,12 @@ NEW_KEY=$(python -c "import secrets; print(secrets.token_hex(16))")
 echo "Новый ключ: $NEW_KEY"
 
 # Обновляем конфиг
-sed -i "s/\"aes_key_hex\": *\"[^\"]*\"/\"aes_key_hex\": \"$NEW_KEY\"/" config_light.py
+sed -i "s/\"aes_key_hex\": *\"[^\"]*\"/\"aes_key_hex\": \"$NEW_KEY\"/" src/config_light.py
 echo "✅ Конфиг обновлен"
 
 # Запускаем сервер в фоне
 echo "🔄 Запускаем server.py..."
-python server.py &
+python run_server.py &
 SERVER_PID=$!
 sleep 3
 
@@ -39,7 +39,7 @@ echo "🎯 Получен URL: $WSS_URL"
 
 # Запускаем клиента
 echo "🚀 Запускаем client.py..."
-python client.py --wss "$WSS_URL" &
+python run_client.py --wss "$WSS_URL" &
 CLIENT_PID=$!
 sleep 3
 

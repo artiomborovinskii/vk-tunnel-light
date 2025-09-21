@@ -32,7 +32,7 @@ cd vk-tunnel-light
 
 2. **Установите зависимости:**
 ```bash
-pip install websockets pycryptodome requests pysocks
+pip install -r requirements.txt
 ```
 
 3. **Убедитесь, что vk-tunnel установлен:**
@@ -42,11 +42,11 @@ vk-tunnel --version
 
 ## Быстрый запуск
 
-Используйте скрипт `start.sh` для автоматического запуска:
+Используйте скрипт `scripts/start.sh` для автоматического запуска:
 
 ```bash
-chmod +x start.sh
-./start.sh
+chmod +x scripts/start.sh
+./scripts/start.sh
 ```
 
 Скрипт автоматически:
@@ -86,22 +86,33 @@ python -c "import secrets; print(secrets.token_hex(16))"
 
 1. **SOCKS5 прокси** будет доступен на `127.0.0.1:1080`
 2. **Настройте ваше приложение** для использования SOCKS5 прокси
-3. **Тестирование** можно провести с помощью `test_proxy.py`:
+3. **Тестирование** можно провести с помощью `tests/test_proxy.py`:
 ```bash
-python test_proxy.py
+python tests/test_proxy.py
 ```
 
 ## Структура проекта
 
 ```
-vk-light/
-├── start.sh              # Скрипт автоматического запуска
-├── config_light.py       # Конфигурация системы
-├── server.py             # WebSocket сервер
-├── client.py             # SOCKS5 клиент
-├── crypto_aead_light.py  # AES-GCM шифрование
-├── test_proxy.py         # Тест прокси
-└── README.md             # Документация
+vk-tunnel-light/
+├── src/                          # Исходный код
+│   ├── __init__.py              # Пакет инициализация
+│   ├── client.py                 # SOCKS5 клиент
+│   ├── server.py                 # WebSocket сервер
+│   ├── config_light.py           # Конфигурация системы
+│   └── crypto_aead_light.py      # AES-GCM шифрование
+├── tests/                        # Тесты
+│   ├── __init__.py
+│   └── test_proxy.py             # Тест прокси
+├── scripts/                      # Скрипты
+│   └── start.sh                  # Скрипт автоматического запуска
+├── docs/                         # Документация
+├── run_server.py                 # Точка входа для сервера
+├── run_client.py                 # Точка входа для клиента
+├── requirements.txt              # Python зависимости
+├── .gitignore                   # Git исключения
+├── LICENSE                      # Лицензия
+└── README.md                    # Документация
 ```
 
 ## Безопасность

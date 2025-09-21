@@ -3,8 +3,8 @@
 import asyncio, json, socket, logging, os
 import websockets
 
-from config_light import CONFIG
-from crypto_aead_light import aead_seal, aead_open
+from .config_light import CONFIG
+from .crypto_aead_light import aead_seal, aead_open
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [gw] %(message)s")
 log = logging.getLogger("gw")
