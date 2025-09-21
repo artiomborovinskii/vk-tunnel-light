@@ -3,4 +3,4 @@ VK Tunnel Light - Lightweight tunneling system with SOCKS5 proxy and AES-GCM enc
 """
 
 __version__ = "1.0.0"
-__author__ = "ishukov65"
+__author__ = "C0deRonin"
