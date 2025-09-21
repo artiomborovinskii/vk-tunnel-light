@@ -15,7 +15,7 @@ echo "✅ Конфиг обновлен"
 
 # Запускаем сервер в фоне
 echo "🔄 Запускаем server.py..."
-python run_server.py &
+python -m src.server &
 SERVER_PID=$!
 sleep 3
 
@@ -39,7 +39,7 @@ echo "🎯 Получен URL: $WSS_URL"
 
 # Запускаем клиента
 echo "🚀 Запускаем client.py..."
-python run_client.py --wss "$WSS_URL" &
+python -m src.client --wss "$WSS_URL" &
 CLIENT_PID=$!
 sleep 3
 
