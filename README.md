@@ -15,7 +15,7 @@
 
 1. **Клонируйте репозиторий:**
 ```bash
-git clone https://github.com/ishukov65/vk-tunnel-light.git
+git clone https://github.com/C0deRonin/vk-tunnel-light.git
 cd vk-tunnel-light
 ```
 
