@@ -3,8 +3,8 @@ import asyncio, json, socket, ssl, argparse, logging, os
 from urllib.parse import urlparse
 import websockets
 
-from config_light import CONFIG
-from crypto_aead_light import aead_seal, aead_open
+from .config_light import CONFIG
+from .crypto_aead_light import aead_seal, aead_open
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [cli] %(message)s")
 log = logging.getLogger("cli")
