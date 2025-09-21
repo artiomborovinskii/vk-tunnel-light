@@ -56,32 +56,13 @@ chmod +x start.sh
 - Запускает client.py
 - Создает SOCKS5 прокси на `127.0.0.1:1080`
 
-## Ручной запуск
-
-Если нужно запустить компоненты отдельно:
-
-1. **Запустите сервер:**
-```bash
-python server.py
-```
-
-2. **В другом терминале запустите vk-tunnel:**
-```bash
-vk-tunnel --insecure=1 --http-protocol=http --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080
-```
-
-3. **В третьем терминале запустите клиент:**
-```bash
-python client.py --wss wss://<vk-tunnel-url>/
-```
-
 ## Конфигурация
 
 Основные настройки находятся в `config_light.py`:
 
 ```python
 CONFIG = {
-    "aes_key_hex": "f8a678917d86f764c320d00526d0630c",  # 32 hex символа
+    "aes_key_hex": "0123456789abcdef0123456789abcdef",  # 32 hex символа
     "server": {
         "host": "127.0.0.1",
         "port": 8080
