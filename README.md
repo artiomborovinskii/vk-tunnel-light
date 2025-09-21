@@ -26,8 +26,8 @@ pip install websockets pycryptodome requests pysocks
 
 1. **Клонируйте репозиторий:**
 ```bash
-git clone <repository-url>
-cd vk-light
+git clone https://github.com/ishukov65/vk-tunnel-light.git
+cd vk-tunnel-light
 ```
 
 2. **Установите зависимости:**
