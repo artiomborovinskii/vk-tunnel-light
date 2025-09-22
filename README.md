@@ -36,15 +36,6 @@ chmod +x start_client.sh
 ./start_client.sh --wss wss://<...>
 ```
 
-## Один телефон (Termux)
-
-```bash
-pkg install tmux -y
-chmod +x start_one_device.sh
-./start_one_device.sh
-# Скрипт сам поднимет src.server → vk-tunnel → src.client и вытащит WSS
-```
-
 После запуска:
 - **SOCKS5 прокси** доступен на `127.0.0.1:1080`
 
@@ -61,7 +52,6 @@ vk-tunnel-light/
 │   └── test_proxy.py
 ├── start_server.sh       # Сервер + vk-tunnel, копирует WSS
 ├── start_client.sh       # Клиент (по WSS из буфера/аргумента)
-├── start_one_device.sh   # Всё на одном устройстве (Termux)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -75,7 +65,7 @@ vk-tunnel-light/
 
 ## Остановка
 
-Для остановки системы нажмите `Ctrl+C` в терминале, где запущен `start.sh`.
+Для остановки системы нажмите `Ctrl+C` в терминале, где запущен соответствующий скрипт.
 
 ## Лицензия
 

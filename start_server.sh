@@ -18,12 +18,13 @@ sleep 2
 
 # Запускаем vk-tunnel в фоне и получаем URL
 echo "🌐 Запускаем vk-tunnel..."
-vk-tunnel --insecure=1 --http-protocol=http --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 > tunnel.log 2>&1 &
+# Публикуем как HTTPS/WSS, чтобы получить публичный wss:// URL
+vk-tunnel --http-protocol=https --ws-protocol=wss --host=127.0.0.1 --port=8080 > tunnel.log 2>&1 &
 TUNNEL_PID=$!
 sleep 5
 
-# Извлекаем URL из лога
-WSS_URL=$(grep -o "wss://[^ ]*" tunnel.log | head -1 || true)
+# Извлекаем URL из лога (поддержка wss:// или ws://)
+WSS_URL=$(grep -oE "wss?://[a-zA-Z0-9.-]*tunnel\.vk-apps\.com/" tunnel.log | head -1 || true)
 if [ -z "${WSS_URL:-}" ]; then
   echo "❌ Не удалось получить WSS URL"
   echo "Лог vk-tunnel:"
