@@ -18,8 +18,8 @@ sleep 2
 
 # Запускаем vk-tunnel в фоне и получаем URL
 echo "🌐 Запускаем vk-tunnel..."
-# Публикуем как HTTPS/WSS, чтобы получить публичный wss:// URL
-vk-tunnel --http-protocol=https --ws-protocol=wss --host=127.0.0.1 --port=8080 > tunnel.log 2>&1 &
+# Локально подключаемся по обычному HTTP/WS к нашему серверу (без TLS)
+vk-tunnel --http-protocol=https --ws-protocol=ws --host=127.0.0.1 --port=8080 > tunnel.log 2>&1 &
 TUNNEL_PID=$!
 sleep 5
 
