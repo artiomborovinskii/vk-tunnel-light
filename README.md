@@ -10,6 +10,7 @@
 
 - Python 3.7+
 - vk-tunnel (установлен и доступен в PATH)
+- Установленный Node.js
 
 ## Установка
 
@@ -17,6 +18,7 @@
 git clone https://github.com/C0deRonin/vk-tunnel-light.git
 cd vk-tunnel-light
 pip install -r requirements.txt
+npm i -g @vkontakte/vk-tunnel
 ```
 
 ## Раздельный запуск (сервер и клиент на разных устройствах)
