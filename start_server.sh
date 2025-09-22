@@ -10,32 +10,41 @@ if ! command -v vk-tunnel >/dev/null 2>&1; then
   exit 1
 fi
 
-# Запускаем сервер в фоне
+# Запускаем сервер в фоне (лог пишем в server.log)
 echo "🔄 Запускаем src.server..."
-python3 -m src.server &
+python3 -m src.server >> server.log 2>&1 &
 SERVER_PID=$!
 sleep 2
 
-# Запускаем vk-tunnel в фоне и получаем URL
-echo "🌐 Запускаем vk-tunnel..."
-# Локально подключаемся по обычному HTTP/WS к нашему серверу (без TLS)
-vk-tunnel --http-protocol=https --ws-protocol=ws --host=127.0.0.1 --port=8080 > tunnel.log 2>&1 &
-TUNNEL_PID=$!
-sleep 5
+start_vk_tunnel() {
+  echo "🌐 Запускаем vk-tunnel..."
+  # ВАЖНО: используем те же флаги, что вы применили ранее
+  vk-tunnel --insecure=1 --http-protocol=https --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 >> tunnel.log 2>&1 &
+  TUNNEL_PID=$!
+}
 
-# Извлекаем URL из лога (поддержка wss:// или ws://)
-WSS_URL=$(grep -oE "wss?://[a-zA-Z0-9.-]*tunnel\.vk-apps\.com/" tunnel.log | head -1 || true)
-if [ -z "${WSS_URL:-}" ]; then
-  echo "❌ Не удалось получить WSS URL"
-  echo "Лог vk-tunnel:"
-  sed -n '1,200p' tunnel.log
-  kill $SERVER_PID $TUNNEL_PID 2>/dev/null || true
-  exit 1
-fi
+extract_wss_once() {
+  # Ищем последний URL ws/wss, содержащий домен tunnel.vk-apps.com
+  # Пример строк vk-tunnel: "wss: https://..." и "wss: wss://..."
+  grep -Eo '(ws|wss)://[^[:space:]]+' tunnel.log | grep -E 'tunnel\.vk-apps\.com' | tail -n1 || true
+}
 
-# Копирование в буфер обмена (лучшее из доступных)
+extract_wss_retry() {
+  local tries=${1:-30}
+  local w=""
+  for _ in $(seq 1 "$tries"); do
+    w=$(extract_wss_once)
+    if [ -n "$w" ]; then
+      echo "$w"; return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 copy_to_clipboard() {
   data="$1"
+  if [ -z "${data}" ]; then return 1; fi
   if command -v termux-clipboard-set >/dev/null 2>&1; then
     printf "%s" "$data" | termux-clipboard-set && return 0
   fi
@@ -57,21 +66,85 @@ copy_to_clipboard() {
   return 1
 }
 
-if copy_to_clipboard "$WSS_URL"; then
-  COPIED_MSG="(скопирован в буфер обмена)"
+# Стартуем vk-tunnel и ждём появления WSS до 30 cекунд
+: > tunnel.log
+start_vk_tunnel
+
+WSS_URL=""
+if ! WSS_URL=$(extract_wss_retry 30); then
+  echo "❌ Не удалось получить WSS URL за 30с"
+  echo "Лог vk-tunnel (последние 200 строк):"
+  tail -n 200 tunnel.log || true
 else
-  COPIED_MSG="(не удалось скопировать: установите xclip/xsel/wl-clipboard/termux-clipboard-set)"
+  if copy_to_clipboard "$WSS_URL"; then
+    COPIED_MSG="(скопирован в буфер обмена)"
+  else
+    COPIED_MSG="(не удалось скопировать: установите xclip/xsel/wl-clipboard/termux-clipboard-set)"
+  fi
+  echo ""
+  echo "============================================================="
+  echo "🎉 СЕРВЕР ЗАПУЩЕН"
+  echo "🔗 WSS: $WSS_URL ${COPIED_MSG:-}"
+  echo "📡 Локально слушаем ws://127.0.0.1:8080"
+  echo "⏹️  Для остановки нажмите Ctrl+C"
+  echo "============================================================="
 fi
 
-echo ""
-echo "============================================================="
-echo "🎉 СЕРВЕР ЗАПУЩЕН"
-echo "🔗 WSS: $WSS_URL $COPIED_MSG"
-echo "📡 Локально слушаем ws://127.0.0.1:8080"
-echo "⏹️  Для остановки нажмите Ctrl+C"
-echo "============================================================="
+# Watchdog: перезапуск vk-tunnel при отсутствии новых строк > 30 сек
+LAST_TUNNEL_SIZE=$(wc -c < tunnel.log 2>/dev/null || echo 0)
+LAST_SERVER_SIZE=$(wc -c < server.log 2>/dev/null || echo 0)
+LAST_CHANGE=$(date +%s)
+IDLE_LIMIT=30
 
-trap 'echo; echo "⏹️  Останавливаем..."; kill $SERVER_PID $TUNNEL_PID 2>/dev/null || true; echo "✅ Процессы остановлены"; exit 0' INT TERM
+cleanup() {
+  echo
+  echo "⏹️  Останавливаем..."
+  kill $SERVER_PID $TUNNEL_PID 2>/dev/null || true
+  echo "✅ Процессы остановлены"
+  exit 0
+}
+trap cleanup INT TERM
 
-# Ждем Ctrl+C
-wait
+while true; do
+  sleep 5
+  CUR_TUNNEL_SIZE=$(wc -c < tunnel.log 2>/dev/null || echo 0)
+  CUR_SERVER_SIZE=$(wc -c < server.log 2>/dev/null || echo 0)
+  NOW=$(date +%s)
+
+  if [ "$CUR_TUNNEL_SIZE" -gt "$LAST_TUNNEL_SIZE" ] || [ "$CUR_SERVER_SIZE" -gt "$LAST_SERVER_SIZE" ]; then
+    LAST_TUNNEL_SIZE=$CUR_TUNNEL_SIZE
+    LAST_SERVER_SIZE=$CUR_SERVER_SIZE
+    LAST_CHANGE=$NOW
+    # Пришло что-то новое — пробуем обновить WSS, если ранее его не было
+    if [ -z "${WSS_URL:-}" ]; then
+      WSS_TRY=$(extract_wss_once)
+      if [ -n "$WSS_TRY" ]; then
+        WSS_URL="$WSS_TRY"
+        echo "🔗 Новый WSS: $WSS_URL"
+        copy_to_clipboard "$WSS_URL" >/dev/null 2>&1 || true
+      fi
+    fi
+    continue
+  fi
+
+  # Нет новых байт ни в tunnel.log, ни в server.log
+  if [ $((NOW - LAST_CHANGE)) -ge $IDLE_LIMIT ]; then
+    echo "⚠️  Нет новых событий более ${IDLE_LIMIT}с — перезапуск vk-tunnel..."
+    kill $TUNNEL_PID 2>/dev/null || true
+    sleep 2
+    : > tunnel.log
+    start_vk_tunnel
+    # Ждём новый WSS до 30с
+    if NEW_WSS=$(extract_wss_retry 30); then
+      if [ "$NEW_WSS" != "${WSS_URL:-}" ]; then
+        WSS_URL="$NEW_WSS"
+        echo "🔗 Обновлённый WSS: $WSS_URL"
+        copy_to_clipboard "$WSS_URL" >/dev/null 2>&1 || true
+      fi
+    else
+      echo "⚠️  Не удалось извлечь WSS после перезапуска за 30с"
+    fi
+    LAST_TUNNEL_SIZE=$(wc -c < tunnel.log 2>/dev/null || echo 0)
+    LAST_CHANGE=$(date +%s)
+  fi
+done
