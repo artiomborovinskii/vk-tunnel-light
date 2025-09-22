@@ -24,10 +24,21 @@ cd vk-tunnel-light
 pip install -r requirements.txt
 ```
 
-3. **Запустите систему:**
+3. Раздельный запуск (сервер и клиент на разных устройствах)
+
+- Сервер (ПК/сервер):
 ```bash
-chmod +x start.sh
-./start.sh
+chmod +x start_server.sh
+./start_server.sh
+# Скрипт выведет WSS и попытается скопировать его в буфер обмена
+```
+
+- Клиент (Termux/другое):
+```bash
+chmod +x start_client.sh
+./start_client.sh --from-clipboard    # взять WSS из буфера
+# или
+./start_client.sh --wss wss://<...>
 ```
 
 ## Использование
@@ -49,6 +60,8 @@ vk-tunnel-light/
 ├── tests/                        # Тесты
 │   └── test_proxy.py             # Тест прокси
 ├── start.sh                      # Скрипт автоматического запуска
+├── start_server.sh               # Запуск только сервера + vk-tunnel
+├── start_client.sh               # Запуск только клиента
 ├── requirements.txt              # Python зависимости
 ├── LICENSE                       # Лицензия
 └── README.md                     # Документация
