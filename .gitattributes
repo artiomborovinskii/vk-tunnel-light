@@ -1,5 +1,5 @@
 # Enforce LF line endings for shell scripts
 *.sh text eol=lf
-start.sh text eol=lf
 start_server.sh text eol=lf
 start_client.sh text eol=lf
+start_one_device.sh text eol=lf

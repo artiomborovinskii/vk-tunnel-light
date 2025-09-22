@@ -11,20 +11,15 @@
 - Python 3.7+
 - vk-tunnel (установлен и доступен в PATH)
 
-## Установка и запуск
+## Установка
 
-1. **Клонируйте репозиторий:**
 ```bash
 git clone https://github.com/C0deRonin/vk-tunnel-light.git
 cd vk-tunnel-light
-```
-
-2. **Установите зависимости:**
-```bash
 pip install -r requirements.txt
 ```
 
-3. Раздельный запуск (сервер и клиент на разных устройствах)
+## Раздельный запуск (сервер и клиент на разных устройствах)
 
 - Сервер (ПК/сервер):
 ```bash
@@ -41,30 +36,35 @@ chmod +x start_client.sh
 ./start_client.sh --wss wss://<...>
 ```
 
-## Использование
+## Один телефон (Termux)
 
-После запуска системы:
-- **SOCKS5 прокси** будет доступен на `127.0.0.1:1080`
-- **Настройте ваше приложение** для использования SOCKS5 прокси
-- **Тестирование** можно провести с помощью `python tests/test_proxy.py`
+```bash
+pkg install tmux -y
+chmod +x start_one_device.sh
+./start_one_device.sh
+# Скрипт сам поднимет src.server → vk-tunnel → src.client и вытащит WSS
+```
+
+После запуска:
+- **SOCKS5 прокси** доступен на `127.0.0.1:1080`
 
 ## Структура проекта
 
 ```
 vk-tunnel-light/
-├── src/                          # Исходный код
-│   ├── client.py                 # SOCKS5 клиент
-│   ├── server.py                 # WebSocket сервер
-│   ├── config_light.py           # Конфигурация системы
-│   └── crypto_aead_light.py      # AES-GCM шифрование
-├── tests/                        # Тесты
-│   └── test_proxy.py             # Тест прокси
-├── start.sh                      # Скрипт автоматического запуска
-├── start_server.sh               # Запуск только сервера + vk-tunnel
-├── start_client.sh               # Запуск только клиента
-├── requirements.txt              # Python зависимости
-├── LICENSE                       # Лицензия
-└── README.md                     # Документация
+├── src/
+│   ├── client.py
+│   ├── server.py
+│   ├── config_light.py
+│   └── crypto_aead_light.py
+├── tests/
+│   └── test_proxy.py
+├── start_server.sh       # Сервер + vk-tunnel, копирует WSS
+├── start_client.sh       # Клиент (по WSS из буфера/аргумента)
+├── start_one_device.sh   # Всё на одном устройстве (Termux)
+├── requirements.txt
+├── LICENSE
+└── README.md
 ```
 
 ## Безопасность
