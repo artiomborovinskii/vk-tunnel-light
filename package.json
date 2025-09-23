@@ -8,7 +8,7 @@
     "setup": "npm install -g vk-tunnel && pip install -r requirements.txt"
   },
   "dependencies": {
-    "vk-tunnel": "^latest"
+    "vk-tunnel": "latest"
   },
   "keywords": [
     "vk-tunnel",
