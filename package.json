@@ -1,0 +1,21 @@
+{
+  "name": "vk-tunnel-server",
+  "version": "1.0.0",
+  "description": "Run Python server + expose via vk-tunnel",
+  "main": "index.js",
+  "scripts": {
+    "start": "./start_server.sh",
+    "setup": "npm install -g vk-tunnel && pip install -r requirements.txt"
+  },
+  "dependencies": {
+    "vk-tunnel": "^latest"
+  },
+  "keywords": [
+    "vk-tunnel",
+    "websocket",
+    "tunnel",
+    "python-server"
+  ],
+  "author": "You",
+  "license": "MIT"
+}
