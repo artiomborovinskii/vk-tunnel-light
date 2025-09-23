@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # MODE: "interactive" (default) or "auto"
-MODE="${MODE:-interactive}"
+MODE="${MODE:-auto}"
 # For auto mode, how many seconds to wait before sending confirmation
 AUTO_WAIT="${AUTO_WAIT:-20}"
 # What to send in auto mode: "\n" for ENTER or "y\n" for explicit 'y'
