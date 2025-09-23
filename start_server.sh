@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set -E
 
 # MODE: "interactive" (default) or "auto"
 MODE="${MODE:-auto}"
 # For auto mode, how many seconds to wait before sending confirmation
 AUTO_WAIT="${AUTO_WAIT:-20}"
-# What to send in auto mode: "\n" for ENTER or "y\n" for explicit 'y'
-AUTO_SEND="${AUTO_SEND:-\n}"
+# What to send in auto mode — MUST be ENTER (\n) after browser approval
+AUTO_SEND="${AUTO_SEND:-$'\n'}"
 
 echo "🤖 Запуск VK Tunnel сервера (MODE=$MODE)"
 echo "📁 Директория: $(pwd)"
+echo "⏱️  AUTO_WAIT=$AUTO_WAIT, AUTO_SEND='$AUTO_SEND'"
 
 if ! command -v vk-tunnel >/dev/null 2>&1; then
   echo "❌ vk-tunnel не найден в PATH. Установите и повторите."
@@ -21,32 +23,30 @@ python3 -m src.server >> server.log 2>&1 &
 SERVER_PID=$!
 sleep 2
 
+# ==================== Tunnel Starters ====================
+
 start_vk_tunnel_fg() {
-  # Start vk-tunnel in foreground (accepts interactive input)
   echo "🌐 Запускаю vk-tunnel в foreground (интерактивный)."
   vk-tunnel --insecure=1 --http-protocol=https --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 2>&1 | tee -a tunnel.log
 }
 
-start_vk_tunnel_bg() {
-  # Start vk-tunnel in background (no stdin)
-  echo "🌐 Запускаю vk-tunnel в background."
-  nohup vk-tunnel --insecure=1 --http-protocol=https --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 >> tunnel.log 2>&1 &
-  TUNNEL_PID=$!
-}
-
 start_vk_tunnel_auto_confirm() {
-  # Start vk-tunnel and feed delayed confirmation into its stdin.
   echo "🌐 Запускаю vk-tunnel с авто-подтверждением через ${AUTO_WAIT}s."
-  # feeder produces confirmation after AUTO_WAIT seconds
+
+  # Validate AUTO_SEND
+  if ! printf "%b" "$AUTO_SEND" >/dev/null 2>&1; then
+    echo "⚠️  Некорректный AUTO_SEND. Использую \$'\\n' по умолчанию."
+    AUTO_SEND=$'\n'
+  fi
+
   (
     sleep "$AUTO_WAIT"
-    # Use printf with -v expansion to handle newline literal
     printf "%b" "$AUTO_SEND"
-  ) | vk-tunnel --insecure=1 --http-protocol=https --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 2>&1 | tee -a tunnel.log &
-  TUNNEL_PID=$!
+  ) | vk-tunnel --insecure=1 --http-protocol=https --ws-protocol=ws --ws-origin=0 --host=127.0.0.1 --port=8080 2>&1 | tee -a tunnel.log
 }
 
-# ================= helpers (unchanged) =================
+# ==================== Helpers ====================
+
 extract_wss_once() {
   grep -Eo '(ws|wss)://[^[:space:]]+' tunnel.log | grep -E 'tunnel\.vk-apps\.com' | tail -n1 || true
 }
@@ -62,6 +62,10 @@ extract_wss_retry() {
     sleep 1
   done
   return 1
+}
+
+extract_oauth_url() {
+  grep -o 'https://oauth.vk.ru/code_auth?[^[:space:]]*' tunnel.log | tail -n1 || true
 }
 
 copy_to_clipboard() {
@@ -87,45 +91,99 @@ copy_to_clipboard() {
   fi
   return 1
 }
-# ======================================================
+
+# ==================== Main ====================
 
 : > tunnel.log
 
 # Launch according to mode
 if [ "$MODE" = "interactive" ]; then
-  # interactive: run in foreground so user can press y/ENTER manually
-  start_vk_tunnel_fg &
-  TUNNEL_PID=$!
+  echo "⌨️  Режим: интерактивный — следите за консолью."
+  start_vk_tunnel_fg
+  TUNNEL_PID=""
 elif [ "$MODE" = "auto" ]; then
-  # auto: send confirmation after AUTO_WAIT seconds
-  # AUTO_SEND must be a literal like $'y\n' or $'\n' when exported; here we support \n notation
-  start_vk_tunnel_auto_confirm
+  echo "🚀 Режим: автоматический — ждём подтверждения в браузере..."
+
+  MAX_RETRIES=5
+  retry_count=0
+  WSS_URL=""
+
+  while [ -z "$WSS_URL" ] && [ $retry_count -lt $MAX_RETRIES ]; do
+    retry_count=$((retry_count + 1))
+    echo ""
+    echo "🔁 Попытка $retry_count из $MAX_RETRIES"
+
+    : > tunnel.log
+
+    # Start tunnel in background so we can monitor log for OAuth URL
+    start_vk_tunnel_auto_confirm &
+    TUNNEL_PID=$!
+
+    # Wait a bit for OAuth URL to appear
+    sleep 5
+
+    # Try to extract and show OAuth URL
+    if OAUTH_URL=$(extract_oauth_url); then
+      echo ""
+      echo "🔑🔑🔑 ОБЯЗАТЕЛЬНОЕ ДЕЙСТВИЕ 🔑🔑🔑"
+      echo "🌐 Откройте в браузере и подтвердите доступ:"
+      echo "   $OAUTH_URL"
+      if copy_to_clipboard "$OAUTH_URL"; then
+        echo "   📋 Скопировано в буфер обмена — вставьте в браузер."
+      else
+        echo "   📋 Скопируйте ссылку вручную."
+      fi
+      echo "⏳ Скрипт автоматически продолжит через $AUTO_WAIT секунд..."
+      echo ""
+    else
+      echo "⚠️  Не удалось извлечь OAuth URL — проверьте логи."
+    fi
+
+    # Wait for WSS URL
+    if WSS_URL=$(extract_wss_retry 60); then
+      echo "🎉 WSS URL получен: $WSS_URL"
+      break
+    else
+      echo "⚠️  Таймаут ожидания WSS — перезапускаю туннель..."
+      kill $TUNNEL_PID 2>/dev/null || true
+      wait $TUNNEL_PID 2>/dev/null || true
+      sleep 2
+    fi
+  done
+
+  if [ -z "$WSS_URL" ]; then
+    echo "❌ Не удалось получить WSS URL после $MAX_RETRIES попыток."
+    echo "💡 Убедитесь, что вы:"
+    echo "   1. Открыли ссылку в браузере"
+    echo "   2. Вошли в аккаунт VK"
+    echo "   3. Нажали 'Разрешить' или 'Allow'"
+    echo "   4. Дождались сообщения 'Успешно' в браузере"
+    tail -n 30 tunnel.log
+    exit 1
+  fi
+
 else
   echo "❌ Unknown MODE='$MODE' (allowed: interactive, auto)"
   exit 2
 fi
 
-# Try to extract WSS
-WSS_URL=""
-if WSS_URL=$(extract_wss_retry 30); then
-  if copy_to_clipboard "$WSS_URL"; then
-    COPIED_MSG="(скопирован в буфер обмена)"
-  else
-    COPIED_MSG="(не удалось скопировать: установите xclip/xsel/wl-clipboard/termux-clipboard-set)"
-  fi
-  echo ""
-  echo "============================================================="
-  echo "🎉 СЕРВЕР ЗАПУЩЕН"
-  echo "🔗 WSS: $WSS_URL ${COPIED_MSG:-}"
-  echo "📡 Локально слушаем ws://127.0.0.1:8080"
-  echo "⏹️  Для остановки нажмите Ctrl+C"
-  echo "============================================================="
+# Copy WSS to clipboard
+if copy_to_clipboard "$WSS_URL"; then
+  COPIED_MSG="(скопирован в буфер обмена)"
 else
-  echo "❌ Не удалось получить WSS URL за 30с"
-  tail -n 200 tunnel.log || true
+  COPIED_MSG="(не удалось скопировать: установите xclip/xsel/wl-clipboard/termux-clipboard-set)"
 fi
 
-# Watchdog variables
+echo ""
+echo "============================================================="
+echo "🎉 СЕРВЕР УСПЕШНО ЗАПУЩЕН"
+echo "🔗 WSS: $WSS_URL ${COPIED_MSG:-}"
+echo "📡 Локально слушаем ws://127.0.0.1:8080"
+echo "⏹️  Для остановки нажмите Ctrl+C"
+echo "============================================================="
+
+# ==================== Watchdog ====================
+
 LAST_TUNNEL_SIZE=$(wc -c < tunnel.log 2>/dev/null || echo 0)
 LAST_SERVER_SIZE=$(wc -c < server.log 2>/dev/null || echo 0)
 LAST_CHANGE=$(date +%s)
@@ -134,7 +192,8 @@ IDLE_LIMIT=30
 cleanup() {
   echo
   echo "⏹️  Останавливаем..."
-  kill $SERVER_PID ${TUNNEL_PID:-} 2>/dev/null || true
+  [ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null || true
+  [ -n "${TUNNEL_PID:-}" ] && kill "$TUNNEL_PID" 2>/dev/null || true
   echo "✅ Процессы остановлены"
   exit 0
 }
@@ -163,16 +222,16 @@ while true; do
 
   if [ $((NOW - LAST_CHANGE)) -ge $IDLE_LIMIT ]; then
     echo "⚠️  Нет новых событий более ${IDLE_LIMIT}с — перезапуск vk-tunnel..."
-    kill ${TUNNEL_PID:-} 2>/dev/null || true
+    [ -n "${TUNNEL_PID:-}" ] && kill "$TUNNEL_PID" 2>/dev/null || true
     sleep 2
     : > tunnel.log
 
-    # restart according to selected mode
     if [ "$MODE" = "interactive" ]; then
       start_vk_tunnel_fg &
       TUNNEL_PID=$!
     else
-      start_vk_tunnel_auto_confirm
+      start_vk_tunnel_auto_confirm &
+      TUNNEL_PID=$!
     fi
 
     if NEW_WSS=$(extract_wss_retry 30); then
