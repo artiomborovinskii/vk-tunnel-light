@@ -2,6 +2,7 @@
 # ws_gateway_light.py
 import asyncio, json, socket, logging, os
 import websockets
+import lz4.frame
 
 from .config_light import CONFIG
 from .crypto_aead_light import aead_seal, aead_open
@@ -14,10 +15,11 @@ KEY = bytes.fromhex(CONFIG["aes_key_hex"])
 async def pipe_tcp_to_ws(reader: asyncio.StreamReader, ws: websockets.WebSocketServerProtocol):
     try:
         while True:
-            data = await reader.read(65536)
+            data = await reader.read(262144)
             if not data:
                 break
-            enc = aead_seal(KEY, data)
+            compressed = lz4.frame.compress(data, block_linked=True)
+            enc = aead_seal(KEY, compressed)
             await ws.send(enc)
     except Exception:
         pass
@@ -33,9 +35,10 @@ async def pipe_ws_to_tcp(ws: websockets.WebSocketServerProtocol, writer: asyncio
             if isinstance(msg, (bytes, bytearray)):
                 try:
                     plain = aead_open(KEY, bytes(msg))
+                    decompressed = lz4.frame.decompress(plain)
                 except Exception:
                     continue
-                writer.write(plain)
+                writer.write(decompressed)
                 await writer.drain()
             # текстовые кадры после OPEN игнорируем
     except Exception:
